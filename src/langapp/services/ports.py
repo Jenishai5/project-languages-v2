@@ -1,7 +1,7 @@
 from collections.abc import Iterator, Sequence
 from typing import Protocol
 
-from langapp.domain import ChatReply, GeneratedImage, Page, PronunciationScore
+from langapp.domain import ChatReply, GeneratedImage, Page, PronunciationScore, ToolReply
 
 
 class SentencePageSource(Protocol):
@@ -36,6 +36,18 @@ class JsonChatModel(Protocol):
     def chat_json(
         self, models: Sequence[str], messages: list[dict], user: str | None = None, max_tokens: int = 400
     ) -> ChatReply: ...
+
+
+class ToolChatModel(Protocol):
+    def chat_with_tools(
+        self,
+        models: Sequence[str],
+        messages: list[dict],
+        tools: list[dict],
+        user: str | None = None,
+        max_tokens: int = 800,
+        tool_choice: str | None = None,
+    ) -> ToolReply: ...
 
 
 class ImageModel(Protocol):

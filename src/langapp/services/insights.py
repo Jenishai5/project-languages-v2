@@ -43,6 +43,10 @@ class Insights:
             learner = LearnerService(ProgressRepository(session), ConceptRepository(session), LessonRepository(session))
             return learner.weak_words(_user(user_id), learning, native, limit=min(max(limit, 1), 20))
 
+    def learners(self, limit: int = 20) -> list[dict]:
+        with self._read() as session:
+            return ProgressRepository(session).learners(limit=min(max(limit, 1), 100))
+
     def recent_outcomes(self, user_id: str, limit: int = 20) -> list[dict]:
         with self._read() as session:
             rows = LearningOutcomeRepository(session).recent_for_user(_user(user_id), limit=min(max(limit, 1), 100))

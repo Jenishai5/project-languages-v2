@@ -60,3 +60,25 @@ class ProgressRepository:
             UserProgress.item_key.startswith(key_prefix, autoescape=True),
         )
         return list(self.session.scalars(stmt))
+
+    def learners(self, limit: int = 20) -> list[dict]:
+        stmt = (
+            select(
+                UserProgress.user_id,
+                func.sum(UserProgress.attempts).label("attempts"),
+                func.sum(UserProgress.correct_count).label("correct"),
+                func.max(UserProgress.last_attempted_at).label("last_practice_at"),
+            )
+            .group_by(UserProgress.user_id)
+            .order_by(func.max(UserProgress.last_attempted_at).desc())
+            .limit(limit)
+        )
+        return [
+            {
+                "user_id": str(row.user_id),
+                "attempts": int(row.attempts),
+                "correct": int(row.correct),
+                "last_practice_at": row.last_practice_at.isoformat(),
+            }
+            for row in self.session.execute(stmt)
+        ]

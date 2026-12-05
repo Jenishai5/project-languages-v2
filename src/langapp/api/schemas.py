@@ -324,6 +324,41 @@ class WeakWordOut(BaseModel):
     correct: int
 
 
+class CoachPlanIn(BaseModel):
+    learning: str = Field(pattern=LANG_PATTERN)
+    native: str = Field(pattern=LANG_PATTERN)
+    goal: str | None = Field(default=None, max_length=300)
+    minutes: int = Field(default=10, ge=3, le=30)
+
+
+class CoachStepOut(BaseModel):
+    activity: Literal["match", "shuffle", "pronounce", "picture"]
+    lesson_id: int | None
+    lesson_title: str | None
+    minutes: int
+    reason: str
+
+
+class CoachTraceOut(BaseModel):
+    step: int
+    tool: str
+    arguments: str
+    ok: bool
+    result_preview: str
+
+
+class CoachPlanOut(BaseModel):
+    available: bool
+    summary: str | None
+    steps: list[CoachStepOut]
+    trace: list[CoachTraceOut]
+    rounds: int
+    finished: bool
+    model: str | None
+    message: str | None
+    remaining_today: int
+
+
 class WeakWordsOut(BaseModel):
     words: list[WeakWordOut]
 

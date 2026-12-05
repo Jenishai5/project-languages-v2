@@ -5,7 +5,7 @@ from collections.abc import Callable, Sequence
 
 import httpx
 
-from langapp.domain import ChatReply, GeneratedImage
+from langapp.domain import ChatReply, GeneratedImage, ToolCall, ToolReply
 from langapp.errors import ExternalSourceError, UpstreamRateLimited
 
 logger = logging.getLogger(__name__)
@@ -84,6 +84,43 @@ class OpenRouterClient:
         usage = payload.get("usage") or {}
         tokens = usage.get("total_tokens") if isinstance(usage.get("total_tokens"), int) else None
         return ChatReply(text=text, model=model, tokens=tokens)
+
+    def chat_with_tools(
+        self,
+        models: Sequence[str],
+        messages: list[dict],
+        tools: list[dict],
+        user: str | None = None,
+        max_tokens: int = 800,
+        tool_choice: str | None = None,
+    ) -> ToolReply:
+        names = [name for name in models if name]
+        if not names:
+            raise OpenRouterError("No AI model is configured.")
+        body: dict = {"model": names[0], "messages": messages, "max_tokens": max_tokens, "temperature": 0.2}
+        if tools:
+            body["tools"] = tools
+            body["provider"] = {"require_parameters": True}
+            if tool_choice:
+                body["tool_choice"] = tool_choice
+        if len(names) > 1:
+            body["models"] = names
+        if user:
+            body["user"] = user
+        payload = self._post("/chat/completions", body)
+        model = payload.get("model", names[0])
+        try:
+            message = payload["choices"][0]["message"]
+            calls = [
+                ToolCall(id=item["id"], name=item["function"]["name"], arguments=item["function"].get("arguments") or "{}")
+                for item in message.get("tool_calls") or []
+            ]
+        except (KeyError, IndexError, TypeError) as exc:
+            logger.warning("OpenRouter %s sent an unexpected tool reply shape", model)
+            raise OpenRouterError("The AI model sent an answer in an unexpected format.") from exc
+        usage = payload.get("usage") or {}
+        tokens = usage.get("total_tokens") if isinstance(usage.get("total_tokens"), int) else None
+        return ToolReply(text=message.get("content") or "", tool_calls=calls, message=message, model=model, tokens=tokens)
 
     def generate_image(self, model: str, prompt: str, user: str | None = None) -> GeneratedImage:
         body: dict = {"model": model, "prompt": prompt, "aspect_ratio": "1:1", "n": 1}

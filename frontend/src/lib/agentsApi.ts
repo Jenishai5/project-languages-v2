@@ -1,4 +1,5 @@
 import { getJson, type LangCode } from "./lessonsApi";
+import type { Training } from "./trainings";
 import { authHeaders } from "./progressService";
 import { errorMessage } from "./apiError";
 
@@ -273,4 +274,36 @@ export async function fetchAgentsLive(): Promise<AgentsLive> {
   }
   if (!Array.isArray(data.agents) || !Array.isArray(data.recent)) throw new ApiError("Unexpected live data.", res.status);
   return data as AgentsLive;
+}
+
+export interface CoachStep {
+  activity:     Training;
+  lesson_id:    number | null;
+  lesson_title: string | null;
+  minutes:      number;
+  reason:       string;
+}
+
+export interface CoachTraceStep {
+  step:           number;
+  tool:           string;
+  arguments:      string;
+  ok:             boolean;
+  result_preview: string;
+}
+
+export interface CoachPlan {
+  available:       boolean;
+  summary:         string | null;
+  steps:           CoachStep[];
+  trace:           CoachTraceStep[];
+  rounds:          number;
+  finished:        boolean;
+  model:           string | null;
+  message:         string | null;
+  remaining_today: number;
+}
+
+export function planWithCoach(learning: LangCode, native: LangCode, goal: string, minutes = 10): Promise<CoachPlan> {
+  return post("/api/agents/coach/plan", { learning, native, goal: goal.trim() || null, minutes });
 }

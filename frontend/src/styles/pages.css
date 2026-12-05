@@ -437,3 +437,11 @@
   user-select: none;
 }
 .topic-hero__icon .felt-icon { width: 1.4em; height: 1.4em; filter: none; }
+
+.coach { grid-column: 1 / -1; background: var(--white); border: 1.5px solid var(--line); }
+.coach__ask { flex-wrap: wrap; }
+.coach__ask .input { flex: 1 1 280px; }
+.coach__steps { display: flex; flex-direction: column; gap: 12px; padding-left: 20px; }
+.coach__step-button { background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.coach__trace code { font-size: 0.85em; opacity: 0.7; }
+.coach__trace-error { color: var(--danger, #b42318); }

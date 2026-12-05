@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import CoachPanel from "../components/agents/CoachPanel";
 import { useLanguages } from "../hooks/useLanguages";
 import { fetchAiUsage, type AiUsageToday } from "../lib/agentsApi";
 import { fetchLessonProgress, fetchLessons, type LessonSummary } from "../lib/lessonsApi";
@@ -95,6 +96,8 @@ export default function Dashboard() {
           <PracticeLink heading="Sentence shuffle" sub="Real Tatoeba sentences →" tone="mint" onClick={() => navigate("/sentence-builder")} />
           <PracticeLink heading="Picture cards" sub="Your sentences as flashcards →" tone="lime" onClick={() => navigate("/mnemonics")} />
         </section>
+
+        <CoachPanel learning={settings.learning_lang} native={settings.native_lang} />
       </div>
     </>
   );

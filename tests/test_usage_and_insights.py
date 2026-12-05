@@ -134,7 +134,7 @@ def test_mcp_server_exposes_read_only_tools(session_factory, monkeypatch):
     result = asyncio.run(mcp_server.server.call_tool("get_ai_usage", {"days": 1}))
 
     assert sorted(t.name for t in tools) == [
-        "get_ai_usage", "get_learning_history", "get_lesson_words", "get_weak_vocabulary", "list_lessons",
+        "get_ai_usage", "get_learning_history", "get_lesson_words", "get_weak_vocabulary", "list_learners", "list_lessons",
     ]
     assert all(t.annotations.read_only_hint and not t.annotations.destructive_hint for t in tools)
     assert result.structured_content["result"][0]["agent"] == "grammar"

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Body, Query
 from langapp.api.deps import (
     AdminUser,
     AgentOrchestratorDep,
+    CoachServiceDep,
     ConversationServiceDep,
     CurrentUser,
     LearnerServiceDep,
@@ -17,6 +18,8 @@ from langapp.api.schemas import (
     AgentsLiveOut,
     AiUsageSummaryOut,
     AiUsageTodayOut,
+    CoachPlanIn,
+    CoachPlanOut,
     ConversationFinishIn,
     ConversationReplyOut,
     ConversationStartIn,
@@ -103,6 +106,11 @@ def finish_conversation(body: ConversationFinishIn, user: CurrentUser, chat: Con
 @router.post("/cultural/explain", response_model=CultureNoteOut, responses=AGENT_ERRORS)
 def explain_culture(body: WordHelpIn, user: CurrentUser, agents: AgentOrchestratorDep) -> dict:
     return agents.culture_note(user.id, body.concept_id, body.learning, body.native)
+
+
+@router.post("/coach/plan", response_model=CoachPlanOut, responses=AGENT_ERRORS)
+def coach_plan(body: CoachPlanIn, user: CurrentUser, coach: CoachServiceDep) -> dict:
+    return coach.plan(user.id, body.learning, body.native, body.goal, body.minutes)
 
 
 @router.get("/pronunciation/support", response_model=PronunciationSupportOut)

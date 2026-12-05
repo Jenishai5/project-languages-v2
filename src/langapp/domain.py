@@ -147,6 +147,22 @@ class ChatReply:
 
 
 @dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    arguments: str
+
+
+@dataclass(frozen=True)
+class ToolReply:
+    text: str
+    tool_calls: list[ToolCall]
+    message: dict
+    model: str
+    tokens: int | None = None
+
+
+@dataclass(frozen=True)
 class GeneratedImage:
     data: bytes
     media_type: str

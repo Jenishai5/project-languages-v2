@@ -44,6 +44,7 @@ class LiveStatus:
         recent = [
             {**row, "succeeded": bool(row["succeeded"])}
             for row in self._usage.recent_since(now - timedelta(days=7), RECENT_LIMIT)
+            if row["agent"] in AGENT_NAMES
         ]
         return {"generated_at": now, "tracking_since": self._activity.tracking_since, "agents": agents, "recent": recent}
 

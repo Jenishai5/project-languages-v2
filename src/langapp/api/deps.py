@@ -26,6 +26,8 @@ from langapp.repositories.user_settings import UserSettingsRepository
 from langapp.repositories.word_pairs import WordPairRepository
 from langapp.services.agent_activity import AgentActivity
 from langapp.services.agents.base import model_list
+from langapp.services.agents.coach import StudyCoach
+from langapp.services.agents.coach_service import CoachService
 from langapp.services.agents.conversation import ConversationAgent
 from langapp.services.agents.conversation_service import ConversationService
 from langapp.services.agents.cultural import CulturalAgent
@@ -249,6 +251,30 @@ def get_conversation_service(
 
 
 ConversationServiceDep = Annotated[ConversationService, Depends(get_conversation_service)]
+
+
+def get_study_coach(
+    openrouter: Annotated[OpenRouterClient | None, Depends(get_openrouter)],
+) -> StudyCoach | None:
+    if openrouter is None:
+        return None
+    settings = get_settings()
+    fallback, max_tokens = _agent_settings()
+    models = model_list(settings.coach_models, ",".join(fallback))
+    return StudyCoach(openrouter, models, max_rounds=settings.coach_max_rounds, max_tokens=max_tokens)
+
+
+def get_coach_service(
+    session: SessionDep,
+    orchestrator: AgentOrchestratorDep,
+    agent: Annotated[StudyCoach | None, Depends(get_study_coach)],
+) -> CoachService:
+    lessons = LessonRepository(session)
+    learner = LearnerService(ProgressRepository(session), ConceptRepository(session), lessons)
+    return CoachService(orchestrator, agent, lessons, learner, LearningOutcomeRepository(session))
+
+
+CoachServiceDep = Annotated[CoachService, Depends(get_coach_service)]
 
 
 @lru_cache

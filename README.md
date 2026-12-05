@@ -356,10 +356,11 @@ Code: `frontend/src/components/controlroom/` — `animation/` (pose per state, t
 
 **Timing logs.** Each agent call writes one log line, for example `agent=grammar model=... ok=true tokens=210 ms=1840`. The line has no user id, no words and no sentences, so logs are safe to share.
 
-**Read-only MCP server (for development).** `src/langapp/mcp_server.py` lets Claude Code read learning data while you work on the app. All five tools are read-only, and the database session itself is opened with `SET TRANSACTION READ ONLY`:
+**Read-only MCP server (for development).** `src/langapp/mcp_server.py` lets Claude Code read learning data while you work on the app. All six tools are read-only, and the database session itself is opened with `SET TRANSACTION READ ONLY`:
 
 | Tool | What it returns |
 |---|---|
+| `list_learners` | Learner ids with practice totals — where the other tools get a `user_id` |
 | `list_lessons` | Lessons for a language pair |
 | `get_lesson_words` | The 10 words of a lesson |
 | `get_weak_vocabulary` | A learner's most-missed words |
@@ -374,6 +375,27 @@ claude mcp add turtletalk -- "$(pwd)/.venv/bin/python" -m langapp.mcp_server
 The server runs locally over stdio and is not part of the deployed app.
 
 **Continuous integration.** `.github/workflows/ci.yml` runs on every push and pull request. The backend job starts PostgreSQL, runs ruff and all pytest tests. The frontend job runs vitest and the production build. Tests never call real AI or speech services: those calls are mocked.
+
+## Deploy to Railway
+
+One Railway service runs everything: the `Dockerfile` builds the React app and serves it from FastAPI, with the
+API under `/api` (the same paths the Vite proxy uses locally). A Railway PostgreSQL database stores the data.
+
+On every start the container runs `alembic upgrade head`, then `import-concepts` (safe to repeat), then uvicorn.
+`railway.json` points Railway to the Dockerfile and to the health check at `/api/health`.
+
+Service variables (Railway → service → Variables):
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (Railway's `postgresql://` URL is switched to psycopg automatically) |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Same as `frontend/.env` — used while building the frontend |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Same as `.env` |
+| `OPENROUTER_API_KEY`, `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`, `ADMIN_EMAILS` | Same as `.env` (optional ones can be left out) |
+
+Sentences for Shuffle come from Tatoeba and are not imported on start (it takes minutes). Run once after the first
+deploy, from the service shell (`railway ssh`): `python -m langapp.cli import --source eng --targets spa rus --max-words 8 --with-audio --pages 4`
+and `python -m langapp.cli build-lessons --learning eng --natives spa rus --lessons 10`.
 
 ## Tests
 

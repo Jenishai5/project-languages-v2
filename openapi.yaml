@@ -324,6 +324,51 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /agents/coach/plan:
+    post:
+      operationId: planPracticeWithCoach
+      tags: [agents]
+      summary: Let the Study Coach agent plan the learner's next practice session
+      description: |
+        Runs the Study Coach, an agent that works in a loop (see docs/decisions/0006-study-coach-agent-loop.md).
+        In each round the model either calls one of its read-only tools (`list_lessons`, `get_lesson_words`,
+        `get_weak_words`, `get_recent_activity`) or gives its final plan. The loop stops after at most
+        `COACH_MAX_ROUNDS` rounds; then `finished` is `false` and the plan was forced.
+        The tools only see the logged-in learner's own data. Lesson ids the model invents are removed
+        (`lesson_id` becomes `null`). `trace` shows every tool call, for debugging and for the UI.
+        One plan counts as one AI answer towards the daily limit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoachPlanInput"
+            example:
+              learning: eng
+              native: spa
+              goal: I have 10 minutes, help me with the words I keep forgetting.
+              minutes: 10
+      responses:
+        "200":
+          description: The plan, or `available` false with a `message` when the AI could not answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoachPlan"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: Too many learners are asking the AI at the same time.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     bearerAuth:
@@ -703,3 +748,84 @@ components:
         created_at:
           type: string
           format: date-time
+    CoachPlanInput:
+      type: object
+      required: [learning, native]
+      properties:
+        learning:
+          $ref: "#/components/schemas/LangCode"
+        native:
+          $ref: "#/components/schemas/LangCode"
+        goal:
+          type: [string, "null"]
+          maxLength: 300
+          description: What the learner wants, in their own words. A default goal is used when empty.
+        minutes:
+          type: integer
+          minimum: 3
+          maximum: 30
+          default: 10
+    CoachStep:
+      type: object
+      required: [activity, lesson_id, lesson_title, minutes, reason]
+      properties:
+        activity:
+          type: string
+          enum: [match, shuffle, pronounce, picture]
+        lesson_id:
+          type: [integer, "null"]
+          description: A real lesson of this language pair, or null when the step is not tied to one.
+        lesson_title:
+          type: [string, "null"]
+        minutes:
+          type: integer
+        reason:
+          type: string
+    CoachTraceStep:
+      type: object
+      required: [step, tool, arguments, ok, result_preview]
+      properties:
+        step:
+          type: integer
+          description: The loop round in which the model asked for this tool.
+        tool:
+          type: string
+        arguments:
+          type: string
+          description: The arguments exactly as the model sent them (a JSON string).
+        ok:
+          type: boolean
+          description: false when the tool call failed and the error was sent back to the model.
+        result_preview:
+          type: string
+          description: The first 200 characters of what the tool returned.
+    CoachPlan:
+      type: object
+      required: [available, summary, steps, trace, rounds, finished, model, message, remaining_today]
+      properties:
+        available:
+          type: boolean
+        summary:
+          type: [string, "null"]
+        steps:
+          type: array
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/CoachStep"
+        trace:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoachTraceStep"
+        rounds:
+          type: integer
+          description: How many times the model was called.
+        finished:
+          type: boolean
+          description: false when the loop hit its round limit and the final plan was forced.
+        model:
+          type: [string, "null"]
+        message:
+          type: [string, "null"]
+          description: Why there is no plan, when `available` is false.
+        remaining_today:
+          type: integer

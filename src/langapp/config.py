@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +9,16 @@ class Settings(BaseSettings):
 
     database_url: str
     test_database_url: str | None = None
+
+    @field_validator("database_url", "test_database_url")
+    @classmethod
+    def use_psycopg_driver(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value.removeprefix(prefix)
+        return value
 
     tatoeba_base_url: str = "https://api.tatoeba.org"
     tatoeba_timeout_seconds: float = 10.0
@@ -35,6 +46,8 @@ class Settings(BaseSettings):
     agent_max_concurrent: int = 4
     agent_wait_seconds: float = 5.0
     agent_max_tokens: int = 2000
+    coach_models: str = ""
+    coach_max_rounds: int = 6
     admin_emails: str = ""
 
     azure_speech_key: str | None = None
