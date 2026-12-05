@@ -2,9 +2,11 @@ import logging
 import random
 import time
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
 
 import httpx
+
+from langapp.domain import Page
+from langapp.errors import ExternalSourceError
 
 logger = logging.getLogger(__name__)
 
@@ -12,14 +14,8 @@ RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 MAX_PAGE_SIZE = 50
 
 
-class TatoebaError(Exception):
+class TatoebaError(ExternalSourceError):
     pass
-
-
-@dataclass(frozen=True)
-class Page:
-    payload: dict
-    next_url: str | None
 
 
 class TatoebaClient:
@@ -64,6 +60,8 @@ class TatoebaClient:
         target_langs: Sequence[str] = (),
         max_pages: int | None = None,
         page_size: int = MAX_PAGE_SIZE,
+        max_words: int | None = None,
+        with_audio: bool = False,
     ) -> Iterator[Page]:
         params: dict[str, str | int] | None = {
             "lang": source_lang,
@@ -73,6 +71,11 @@ class TatoebaClient:
         }
         if target_langs:
             params["trans:lang"] = ",".join(target_langs)
+        if max_words is not None:
+            params["word_count"] = f"-{max_words}"
+        if with_audio:
+            params["has_audio"] = "yes"
+            params["include"] = "audios"
 
         url: str | None = "/v1/sentences"
         pages = 0
@@ -87,6 +90,27 @@ class TatoebaClient:
             if max_pages is not None and pages >= max_pages:
                 return
             url = next_url
+
+    def search_sentences(
+        self,
+        lang: str,
+        query: str,
+        target_langs: Sequence[str],
+        min_words: int = 3,
+        max_words: int = 7,
+        limit: int = 20,
+    ) -> dict:
+        params = {
+            "lang": lang,
+            "q": query,
+            "sort": "words",
+            "limit": min(limit, MAX_PAGE_SIZE),
+            "showtrans": "matching",
+            "trans:lang": ",".join(target_langs),
+            "word_count": f"{min_words}-{max_words}",
+            "include": "audios",
+        }
+        return self._get_json("/v1/sentences", params)
 
     def _get_json(self, url: str, params: dict | None) -> dict:
         for attempt in range(self._max_retries + 1):
